@@ -14,7 +14,7 @@ Nov 25
 Nov 26
 : **lecture**{: .label .label-blue} [Virtual Memory: Systems](/ICS-Fall26/assets/lec/20-VM2.pdf)
   : **read**{: .label .label-green} Ch9.7 - Ch9.8
-: **discussion and homework**{: .label .label-yellow}
+: **discussion and homework**{: .label .label-yellow} [pdf](/ICS-Fall26/assets/discussion/20.pdf)
 : **tsh lab due**{: .label .label-red}
 
 
