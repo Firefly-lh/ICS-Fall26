@@ -3,9 +3,9 @@ title: Week 14
 ---
 
 Dec 7
-: **lecture**{: .label .label-blue} [Network Programming I](/ICS-Fall26/assets/lec/22-network.pdf)
+: **lecture**{: .label .label-blue} [Network Programming I](/ICS-Fall26/assets/lec/22-network.pptx)
   : **read**{: .label .label-green} Ch11.1 - Ch11.3
-: **discussion and homework**{: .label .label-yellow}
+: **discussion and homework**{: .label .label-yellow} [pdf](/ICS-Fall26/assets/discussion/22.pdf)
 
 Dec 9
 : **seminar**{: .label .label-purple}
