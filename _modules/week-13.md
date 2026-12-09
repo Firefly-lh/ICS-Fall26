@@ -6,7 +6,7 @@ Nov 30
 : **lecture**{: .label .label-blue} [Dynamic Memory Allocation](/ICS-Fall26/assets/lec/21-DMM.pdf)
   : **read**{: .label .label-green} Ch9.9 - Ch9.11
 : **discussion and homework**{: .label .label-yellow} [pdf](/ICS-Fall26/assets/discussion/21.pdf)
-: **malloc lab out**{: .label .label-purple}
+: **malloc lab out**{: .label .label-purple} [pdf](/ICS-Fall26/assets/new_lab/malloclab.pdf) [handout](/ICS-Fall26/assets/new_lab/malloclab-handout.tar)
 
 Dec 2
 : **seminar**{: .label .label-purple} [TA](https://firefly-lh.github.io/ICS-Fall26-Slides/10-VM_2_DMA)
