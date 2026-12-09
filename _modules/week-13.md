@@ -9,7 +9,7 @@ Nov 30
 : **malloc lab out**{: .label .label-purple}
 
 Dec 2
-: **seminar**{: .label .label-purple} [TA](https://firefly-lh.github.io/ICS-Fall26-Slides/10-VM_2_DMA/1)
+: **seminar**{: .label .label-purple} [TA](https://firefly-lh.github.io/ICS-Fall26-Slides/10-VM_2_DMA)
   : **discussion**{: .label .label-yellow} [13-1](/ICS-Fall26/assets/stu_ppts/13-1_袁方涵.pptx) [13-2](/ICS-Fall26/assets/stu_ppts/13-2_杜元楚.pptx)
 
 Dec 3
