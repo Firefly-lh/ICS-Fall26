@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="only light">
+<title>并发编程 · 跟着一条消息走完第 24 讲</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22%2308685d%22%2F%3E%3Cpath%20d%3D%22M12%2016H24Q31%2016%2031%2024V40Q31%2048%2039%2048H52M43%2040L52%2048L43%2056%22%20stroke%3D%22%23fff5dc%22%20stroke-width%3D%225.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M12%2048H18Q23%2048%2023%2041V37%20M39%2027V23Q39%2016%2046%2016H52%20M45%209L52%2016L45%2023%22%20stroke%3D%22%2396eacb%22%20stroke-width%3D%225.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
+<style>
+:root{color-scheme:only light;--ink:#103936;--gray:#526965;--edge:#c3d4cf;--paper:#fff;--teal:#007562;--blue2:#3759af;--red2:#b34226;--mint:#dff5eb;--sky:#e7efff;--peach:#ffebe3;--surface:#f5f7f3;--rule:#dce4dd;--mono:Consolas,"SFMono-Regular","Microsoft YaHei",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--ink);font:16px/1.55 "Microsoft YaHei UI","PingFang SC","Microsoft YaHei",sans-serif}
+button,select{font:inherit;color:inherit;background:transparent;cursor:pointer;border:none;white-space:nowrap}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:9px;padding:9px 12px;transition:background .16s}
+button:hover,select:hover{background:#e6ece6}
+button:focus-visible,select:focus-visible{outline:3px solid var(--blue2);outline-offset:2px}
+button:disabled{opacity:.38;cursor:default}
+h1,h2,p{margin:0}
+#probe{position:absolute;left:-99px;top:0;visibility:hidden;color-scheme:only light;color:CanvasText;background:Canvas}
+body.compensate{filter:invert(1) hue-rotate(180deg)}
+.wrap{display:grid;grid-template-columns:clamp(238px,19vw,306px) minmax(0,1fr);min-height:100vh;max-width:1950px;margin:0 auto}
+aside{border-right:1px solid var(--rule);background:#fff;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:0 14px;min-width:0}
+.brand{display:flex;align-items:center;gap:12px;padding:22px 12px 18px}
+.brand span{font:600 12px var(--mono);letter-spacing:.11em;color:var(--teal)}
+.brand img{width:44px;height:44px}
+.brand strong{display:block;line-height:1.3;font-size:21px;letter-spacing:.06em}
+#nav{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#d8dfdb transparent;flex:1;padding-bottom:12px}
+#nav h2{font-size:12px;font-weight:500;color:var(--gray);letter-spacing:.07em;padding:14px 13px 6px}
+#nav h2:first-child{padding-top:5px}
+#nav button{width:100%;font-size:clamp(14px,1vw,16px);text-align:left;justify-content:flex-start;padding:clamp(5px,.72vh,10px) 12px;gap:12px;white-space:normal}
+#nav i{font:500 .94em var(--mono);color:#71837f;min-width:21px}
+#nav [aria-current=true]{background:#def3e9;color:#005f53;font-weight:700}
+#nav [aria-current=true] i{font-weight:bold;color:inherit}
+.foot{border-top:1px solid var(--rule);font-size:12px;padding:13px 4px;text-align:center;color:var(--gray)}
+main{width:min(100%,1210px);align-self:center;justify-self:center;padding:clamp(12px,2.5vh,38px) clamp(22px,4vw,68px)}
+.utility,.transport,.r,.l,.code,.position,.controls{display:flex;align-items:center}
+.utility,.transport,.code,.position{justify-content:space-between;gap:12px}
+.utility{color:var(--gray);font-size:14px}
+.utility #source{padding-left:14px;border-left:1px solid #bccfc7;margin-left:14px}
+#page{font:600 16px var(--mono);color:var(--teal)}
+.utility button{padding:6px 8px}
+.ic{width:19px;height:19px;display:block;flex:none}
+h1{font-size:clamp(25px,min(2.5vw,4.1vh),39px);letter-spacing:.012em;line-height:1.35;margin:8px 0 clamp(11px,2.2vh,26px)}
+.player{border-radius:18px;background:white;border:1px solid var(--rule);box-shadow:0 8px 30px #294c3410;overflow:hidden}
+#screen{display:flex;align-items:center;justify-content:center;height:clamp(254px,44vh,520px);background-image:radial-gradient(#e3eae6 .85px,transparent 1px);background-size:18px 18px;background-position:center;padding:10px 16px}
+#screen svg.frame{width:100%;height:100%;animation:enter .32s ease both}
+@keyframes enter{from{opacity:.55}to{opacity:1}}
+.code{padding:11px clamp(16px,2.05vw,32px);background:#113e3b;color:white;min-height:50px}
+.code code{font:600 clamp(16px,1.35vw,21px)/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.code button{color:#c5f3df;font-size:14px;padding:4px 6px}
+.code button:hover{background:#265651}
+.caption{padding:clamp(10px,1.9vh,23px) clamp(16px,2.05vw,32px)}
+#caption{font-size:clamp(17px,min(1.47vw,2.4vh),23px);line-height:1.82;min-height:5.46em;letter-spacing:.02em;text-wrap:pretty;overflow-wrap:anywhere}
+.position{margin-top:clamp(5px,1.1vh,14px);font:14px var(--mono);color:var(--gray)}
+#segments{display:flex;gap:6px;align-items:center;flex:1}
+#segments button{position:relative;display:block;flex:1;height:24px;padding:0;background:transparent}
+#segments button:before,#segments button span{position:absolute;left:0;top:9px;width:100%;height:6px;border-radius:6px;background:#e4ebe7;content:""}
+#segments button span{background:#087861;transform:scaleX(0);transform-origin:left}
+#segments button:hover:before{background:#c9dfd5}
+#segments button.done span{transform:scaleX(1)}
+#segments button.now:before{background:#a5ddc8}
+#segments button.now:after{content:"";position:absolute;top:7px;left:0;background:var(--teal);width:10px;height:10px;border-radius:50%}
+#count{min-width:57px;text-align:right}
+.transport{margin-top:clamp(11px,2.05vh,26px);font-size:15px}
+.controls{gap:8px}
+#play{padding:12px 23px;background:var(--teal);color:white;font-weight:600;min-width:144px;letter-spacing:.03em}
+#play:hover{background:#005d50}
+.transport .r{gap:10px}
+#voice[aria-pressed=true]{color:var(--teal);background:#d8eee5;font-weight:600}
+#speed{padding:8px 4px 8px 10px;font:600 15px var(--mono);border:1px solid #c9d6cf;border-radius:9px}
+#message{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;border-radius:10px;background:var(--ink);color:white;font-size:14px;padding:10px 16px;z-index:8}
+#mobile{display:none}
+@media(min-width:901px) and (max-height:805px){main{padding-top:10px;padding-bottom:10px}#screen{height:42vh}.caption{padding-top:10px;padding-bottom:10px}#caption{line-height:1.72;min-height:5.16em;font-size:17px}.code{padding-top:7px;padding-bottom:7px;min-height:44px}.transport{margin-top:10px}h1{font-size:27px;margin:3px 0 12px}.brand{padding:13px 10px}.foot{padding:9px 2px}#nav button{padding:4px 10px}#nav h2{padding:8px 12px 4px}}
+@media(max-width:1050px){.transport{font-size:14px}.controls{gap:2px}.controls button{padding:9px 6px}#play{min-width:109px;padding:12px 11px}.r{gap:0!important}.code code{font-size:16px}}
+@media(max-width:900px){.wrap{display:block}aside{height:auto;position:relative;display:flex;flex-direction:row;justify-content:space-between;align-items:center;border:0;border-bottom:1px solid var(--rule);padding:9px 3vw;gap:12px}.brand{padding:0;gap:9px}.brand img{width:36px;height:36px}.brand strong{font-size:17px}.brand span{font-size:10px}#nav,.foot{display:none}#mobile{display:block;min-width:0;max-width:52vw;font-size:15px;background:var(--surface);padding:9px 6px;border-radius:8px}main{padding:11px 3vw}#screen{height:auto;aspect-ratio:2.02;padding:5px}.transport{flex-wrap:wrap}#caption{font-size:18px;min-height:5.46em}.code{padding:9px 13px}.code button{font-size:0;gap:0}#source{font-size:13px}}
+@media(max-width:620px){.utility{font-size:13px;gap:4px}.utility .r{flex-shrink:0}.utility button{font-size:0;gap:0;padding:8px}#page{font-size:14px}h1{font-size:22px;margin-top:3px}.utility #source{margin-left:7px;padding-left:7px}#screen{padding:6px 2px}.caption{padding:12px 14px}#caption{font-size:16px;line-height:1.72;min-height:8.6em}.code code{font-size:14px}.code button{padding:5px}.transport,.controls{justify-content:space-between}.controls{width:100%}.transport .r{margin:auto;gap:16px!important}#play{font-size:15px;min-width:116px}.player{border-radius:12px}#segments{gap:4px}.brand strong{font-size:15px}.brand img{width:30px;height:30px}#mobile{font-size:14px}}
+@media(max-width:370px){#prev .ic,#next .ic{display:none}.brand span{letter-spacing:0}.brand img{width:26px}.brand{gap:5px}.brand strong{font-size:14px}.utility #source{font-size:11px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(forced-colors:active){#screen,.code{forced-color-adjust:none}button,select{border:1px solid ButtonText}#nav [aria-current=true]{outline:1px solid Highlight}#play{background:Highlight;color:HighlightText}}
+@media(min-width:901px) and (max-height:985px){#nav button{padding-block:clamp(2px,calc(1.5vh - 8.5px),6px)}#nav h2{padding-top:9px}#nav{padding-bottom:0}}
+@media(min-width:901px) and (max-height:870px){#nav h2{padding-top:6px;padding-bottom:4px}#nav button{font-size:14px}}
+</style>
+</head>
+<body>
+<div id="probe"></div>
+<div class="wrap">
+<aside>
+<div class="brand"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22%2308685d%22%2F%3E%3Cpath%20d%3D%22M12%2016H24Q31%2016%2031%2024V40Q31%2048%2039%2048H52M43%2040L52%2048L43%2056%22%20stroke%3D%22%23fff5dc%22%20stroke-width%3D%225.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M12%2048H18Q23%2048%2023%2041V37%20M39%2027V23Q39%2016%2046%2016H52%20M45%209L52%2016L45%2023%22%20stroke%3D%22%2396eacb%22%20stroke-width%3D%225.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E" alt=""><div><span>ICS · 24</span><strong>并发编程</strong></div></div>
+<nav id="nav" aria-label="回课 PPT 目录"></nav>
+<select aria-label="选择回课页" id="mobile"></select>
+<div class="foot">空格 播放或暂停　← → 逐步看</div>
+</aside>
+<main>
+<div class="utility"><div class="l"><span id="page"></span><span id="source"></span></div><div class="r"><button id="back" aria-label="上一页"></button><button id="forward" aria-label="下一页"></button></div></div>
+<h1 id="title"></h1>
+<div class="player">
+<div id="screen"></div>
+<div class="code"><code id="key"></code><button id="redo" aria-label="重看这一步"></button></div>
+<section class="caption"><p id="caption" aria-live="polite"></p><div class="position"><div id="segments" role="group" aria-label="本页步骤"></div><span id="count"></span></div></section>
+</div>
+<div class="transport">
+<div class="controls"><button id="prev"></button><button id="play"></button><button id="next"></button></div>
+<div class="r"><button id="voice" aria-pressed="false" title="使用设备上的中文语音朗读讲解"></button>
+<select id="speed" aria-label="播放速度"><option value=".75">0.75×</option><option selected value="1">1.0×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2.0×</option></select></div>
+</div>
+</main></div>
+<div id="message" role="status" hidden></div>
+<script>
+'use strict';
+const story=[
+["两个线程，怎么都去接 6 号线？","回显服务器","01、18",
+["A 发出一行 Hi","咱们开个最简单的服务器。我给它发一句 Hi，它只用做一件事。猜猜它回什么？"],
+["echo  ·  原样发回来","它也回我一句 Hi。你发什么，它就回什么，所以叫回显服务器。后面换了三种写法，干的活一直没变。"],
+["A 的连接号是 5，B 的是 6","现在你也连进来。服务器给我的连接一个编号 5，给你的连接一个编号 6。这些小整数就叫文件描述符，简称 fd。"],
+["甲拿 5，乙拿 6，真的能分对吗？","服务器请甲来管我、乙来管你。结果俩人都跑去接你的 6 号线，我这边没了动静。号码明明分对了，究竟哪一步出了错？先记住这个问题。"]],
+["两辆车，同时看中了一个空位","四种并发问题","02–04、08–12",
+["数据竞争    Data race","先看这两辆车。两边一看，车位都空着，就一起倒了进去。程序里也有类似情况。两条线程没协调好就访问同一处数据，其中至少一方在写，结果就可能出问题。"],
+["死锁    Deadlock","再看吃饭。只有一把刀和一把叉，俩人都得凑齐了才能吃。你攥着刀等我的叉，我攥着叉等你的刀。好，谁也动不了。"],
+["活锁    Livelock","第二天咱们商量，拿不齐就放回去。结果每次都同时放下，再同时拿回原来那一件。手倒是一直在动，一口饭也没吃上。"],
+["饥饿    Starvation","再换个路口，支路必须让主路先过。主路的车一辆接一辆，只有支路这辆一直走不了。你看，区分它们就问两句，大家还动不动？到底谁把事办成了？"]],
+["打印到一半，信号来了","printf 与死锁","05–07",
+["主程序执行 printf，拿到了锁","还记得信号处理函数里为什么别随便用 printf 吗？按老师的例子，把输出缓冲区想成打印机房。你进屋打印，先把门牌挂成“使用中”。"],
+["信号到达，原来的代码暂停","这时来了个信号。用老师的说法，你突然灵魂出窍，去执行信号处理函数了。人还在屋里，牌子也没摘。"],
+["处理函数也想 printf","偏偏这个灵魂也要打印。它走到门口一看，正在使用，那我就等里面的人出来吧。可里面的人怎么才能动？"],
+["屋外等摘牌，屋里等灵魂回来","得先等处理函数返回。外面等里面放锁，里面等外面回来，谁也走不了。按这个加锁模型就可能死锁。哪怕前几千次都打出来了，也可能只是没碰巧在那一刻被打断。"]],
+["A 去吃午饭，为什么 B 也得等？","迭代服务器","13–17",
+["listenfd = 3    connfd = accept(3, …) = 5","回到服务器。3 号像前台总机，专门接新客户，叫 listenfd。A 一连过来，accept 就给服务器一个新号码 5，叫 connfd。以后跟 A 聊天用 5，3 号还留着接人。"],
+["read(5)   然后   write(5)","A 说 Hi，服务器从 5 号读出 Hi，再往 5 号写回 Hi。回完这一句，它还得等 A 的下一句。一次连接可以聊好多轮。"],
+["read(5)   等 A 的下一句话","结果 A 没关窗口就去吃饭了。服务器哪知道他出门了，还是在写一篇小作文？这次读不到内容，程序就停在这行。这叫阻塞。"],
+["B 已写入，在等回声","这时 B 来了。只要队列和缓冲区有空间，系统可以先帮忙接下连接和数据。所以 B 可能已经连上，也发送成功了。"],
+["服务器等 A，B 等服务器","可负责回信的程序还卡在 A 那儿，压根没回来接 B。B 一读回声就只能等。这就是迭代版。咱们下面换三种办法，只看一件事，A 不回来，B 能不能收到回声？"]],
+["办法一，给每个客户分一个进程","fork 与回收","19–31",
+["父进程有 3 号和 5 号","老师打了个比方，校长负责迎新，不能让每个新生都缠着校长问一天。那就交给辅导员，校长接着迎接下一位。父进程就是这个校长。"],
+["fork()   两张表，指向同一条连接","父进程接到 A 之后，调用 fork 创建子进程。子进程拿到一份描述符表的副本。注意看两条线，两张表里都有 5，都通到同一个客户 A。"],
+["父进程 Close(5)   子进程 Close(3)","父进程不跟 A 聊，关自己这份 5。子进程不接新人，关自己这份 3。父进程关掉 5 以后，子进程那条线还在，所以 A 没掉线。"],
+["子进程等 A，父进程接 B","现在 A 又去吃饭了。这回等他的是子进程。父进程已经腾出手来接 B，再派一个子进程去回 B 的消息。问题解决了。"],
+["Close(5)   exit(0)   SIGCHLD","等 A 断开，子进程关掉最后那份 5，然后退出。内核还留着它的退出记录，并用 SIGCHLD 提醒父进程。记录一直没人领，就有了僵尸进程。"],
+["while (waitpid(-1, NULL, WNOHANG) > 0) {}","父进程接到通知就去收。负一表示哪个孩子都行。好几个孩子先后退出，通知可能只来一次，所以用循环。WNOHANG 的意思是，能收的收完就回来，别在这儿等还没结束的人。"]],
+["办法二，谁有动静就先管谁","select 与事件驱动","32–34",
+["select 盯着 3、5、6","再试个省人的办法。假设已经接进来两位客户，A 用 5，B 用 6，前台还是 3。只用一个线程，先让内核帮忙盯住这三个号码。谁都没动静，线程就睡一会儿。"],
+["读就绪集合 {6}","A 在吃饭，B 发来一行 Hi。内核把线程叫醒，告诉它 6 号现在能读。select 到这里就做完了，消息的内容还得程序自己去读。"],
+["read(6)   然后   write(6)","程序跳过没动静的 5，去读 6，把 Hi 回给 B。一个人一次等好几路消息，叫 I/O 多路复用。看哪儿有动静，再决定干什么，叫事件驱动。"],
+["3 就绪，调用 accept 接入 C","如果亮起来的是 3 呢？它是前台，说明有新连接排队了。接进来，得到一个新号码，加入下轮要看的集合。"],
+["课件第 33 页    就绪的是 3、7、12、5","现在切回老师图里那组编号。左边所有号都在监视范围内。亮起来的 3 要接新客户，7、12、5 要处理已有连接。10 和 4 这一轮先放着。"],
+["7 只到半行，先处理 12","这办法也有麻烦。7 只发了半行，一直等它把后半句说完，12 就又得陪着等。程序得记下这半行，先去回 12。省了人，却得自己记住每个人聊到了哪。"]],
+["办法三，同一间教室里分头做事","线程各有什么","35–39、52–53",
+["主线程等新连接","我们想让系统帮忙安排谁先跑，又想大家能方便地共用一份资料。那能不能让同一个进程里同时有好几条做事的路线？这就是线程。"],
+["PC 记执行位置，SP 记栈顶","一条线程还在接客，另一条线程已经在回消息。明明是同一份程序，两个人读到的行数可以不同。所以各自要有书签 PC，也要有自己的草稿纸，也就是栈。SP 记住栈顶在哪。"],
+["共用代码、全局数据、堆和描述符表","他俩都在一个进程里，查的是同一张号码表，也能用同一块堆。以前父子进程各有一本通讯录，现在大家翻的是同一本。"],
+["各自有栈，知道地址仍能访问","老师说这像同一间教室，每个人有自己的草稿纸。平常你写你的，我写我的。可我把草稿纸的位置告诉你，你就能伸手过来读。后面那个 5 变成 6，正是因为这件事。"]],
+["一个核也能并发吗？","并发和并行","40–42",
+["时间从左往右走","先把客户放一边，图里的 A、B、C 代表三条线程。假设只有一个核，先让线程 A 做一会儿，事情还没干完。"],
+["A 歇一会儿，B、C 先做，最后 A 接着做","操作系统让 A 暂停，先让 B 干完，再让 C 干完，最后让 A 从刚才停的地方接着做。一个核也能把几个人的活穿插起来。"],
+["看一条线程从开始到结束的整段时间","A 还没结束，B 和 C 就先后干活了。所以 A 跟 B 并发，跟 C 也并发。可 B 完事后 C 才开始，这俩在这次安排里就是顺序执行。"],
+["同一时刻，两个核各跑一条线程","换成两个核，同一时刻真能有两个人在做事，这叫并行。记住，哪怕只有一个核，甲没干完就切去乙，也足以让程序出错。"]],
+["新线程第一行从哪儿跑？","create 和 join","43–46",
+["Pthread_create(&tid, NULL, thread, NULL);","先拿打招呼的小程序试试。第一项让系统把新线程的编号写进 tid，第二项选默认设置，第三项指明从哪个函数开始，第四项是交给这个函数的东西。这回什么也不用带。"],
+["工作线程跑 thread，主线程执行 join","新线程一上来就去跑 thread 函数。主线程则从创建那行继续往下走，碰到 join 就等那位同伴结束。创建完谁先跑，这事没准。"],
+["printf(…)   然后   return NULL;","工作线程打印一句 Hello，从入口函数返回。它自己的任务结束了，主线程还在。"],
+["Pthread_join(tid, NULL);   然后 main 返回","等工作线程结束，join 就能收尾。要是工作线程早干完了，join 也不用傻等。现在主线程安心从 main 返回，整个程序结束。"],
+["试着删掉 join","你要把 join 删了，主线程可能抢先从 main 返回。整个进程都结束了，另一个线程甚至没来得及打招呼。那服务器每接一个人，都要原地等他聊完吗？当然不行。"]],
+
+
+["怎么把 5 交到甲手里？","主线程传参","47–49",
+["int *connfdp = Malloc(sizeof(int));","回到开头。主线程接到了活，要交给工作线程。它先在大家都够得着的堆上领一张小纸条，只要能写一个整数就够了。咱们假设纸条放在 0x1000 这个位置。"],
+["*connfdp = Accept(listenfd, NULL, NULL);","A 连上了，系统给这条连接分配了 5 号。星号的意思是顺着地址找到那张纸，把 5 写上去。这下别搞混了，纸摆在 0x1000，上面写的是 5。"],
+["Pthread_create(&tid, NULL, thread, connfdp);","主线程叫来甲，把纸条的位置 0x1000 作为第四个参数传给它。这一刻，甲拿到的是地址。纸条上写了几，甲得自己过去看。"],
+["void *thread(void *vargp)","甲从 thread 函数入口开始干活。到了甲这头，传进来的地址换了个名字叫 vargp。左边叫 connfdp，右边叫 vargp，两个名字指的还是同一张纸。"],
+["int connfd = *(int *)vargp;","从右往左读。vargp 是地址，括号里的 int * 告诉甲照着整数来读，最外层的星号让它把那个数取出来。甲终于把 5 记进了自己的局部变量 connfd。"]],
+["纸都扔了，怎么还能回消息？","Free、Close、detach","48–50",
+["int connfd = *(int *)vargp;","先看清三样东西。左边的纸条上写着 5，甲也已经记住 5，右边是系统管的 5 号电话线。纸条、记住的数字、电话线，这三个可以分开处理。"],
+["Pthread_detach(pthread_self());","甲先给自己办个手续。等我下班，系统直接回收我这条线程的相关资源，前台不用等我。这就叫分离。注意，甲现在还在上班。"],
+["Free(vargp);","甲把纸条还了。以后可不能再去那张纸上找数字了。可甲刚才已经抄下了 5，电话也没人挂。你把写着电话号码的纸扔掉，会把电话一起挂了吗？"],
+["echo(connfd);","当然不会。甲拿自己记住的 5，去查大家共用的描述符表。5 号还通着 A，所以照样可以把 Hi 回给 A。"],
+["Close(connfd);","直到 A 说不聊了，echo 读到结束，甲才挂掉这条线。就算脑子里还记着数字 5，原来那条连接也不能再靠它用了。"],
+["return NULL;","甲这时才下班。你看，Free 还纸，Close 挂电话，线程返回以后系统按刚才的分离设置收尾。那能不能省掉领纸这一步呢？"]],
+["只给大家看同一张草稿纸呢？","直接传 &connfd","51–56",
+["int connfd;    /* 放在循环外 */","主线程说，来一位客户就领一张纸，多麻烦。我桌上有张草稿纸，反复用这一张行不行？咱们给这张纸的位置起个名字，叫 X。"],
+["connfd = Accept(…);","第一个客户来了，主线程在 X 这里写下 5。甲本来就该管 5 号。"],
+["Pthread_create(&tid, NULL, thread, &connfd);","注意最后那个 &，意思是取地址。主线程只告诉甲，去 X 那儿看一眼。甲拿到地址了，暂时还没轮到它跑。"],
+["int fd = *(int *)vargp;","甲得真正执行到这一行才会读纸上的数。如果它马上去看，就能拿到 5。可如果甲还没看，主线程就迎来了第二位客户呢？下一页把时间倒回甲刚拿到地址的那一刻。"]],
+["慢放一次，5 是怎么变成 6 的？","同一地址的竞争","54–56",
+["① 主线程写 5，把 X 交给甲","回课 PPT 里写的地址 A，就是这里的 X。为了和客户 A 分开，咱们给它换了个名字。假设只有一个核，主线程把地址传给甲，甲还没来得及读。"],
+["② 主线程在 X 上把 5 改成 6","B 也来了。主线程拿到新号码 6，往哪儿写？还是 X。原来的 5 就这样被盖掉了。注意，系统里的 5 号连接还在，变的是纸上的数字。"],
+["③ 乙也拿到 X，乙先读","主线程把 X 又交给乙。乙先上班，去 X 一看，写着 6。没错，乙本来就该管 B。"],
+["④ 甲终于去读 X","现在轮到甲。它拿到的地址对不对？对，一直是 X。可 X 上还有 5 吗？没了。于是甲也记下了 6。"],
+["⑤ 甲、乙都去服务 B","这下开头的问题就破案了。系统给的是两个号码，主线程却让两人去同一张会改字的纸上找号码。让主线程睡一秒也没法证明甲读完了。这只是一次可能的出错过程。"]],
+["把网络拿掉，错误还在吗？","100 个线程看同一个 i","57",
+["for (i = 0; i < 100; i++)","老师想了一个好验证的办法。先不管电话了，给 100 个新线程发号，从 0 到 99。每个人只做一件事，记下自己看到的数字。"],
+["i = 0    第一个线程拿到 &i","第一轮 i 是 0。第一个人拿到的是 i 的地址，和刚才的 X 一样。他还没看。"],
+["i = 1    第二个人也拿到 &i","主线程已经进到第二轮，把 i 改成了 1，又把同一个地址交给第二个人。现在两个人一起去看，会看到几？"],
+["记录结果    1，1","俩人都可能记下 1。先记 1 再记 0 完全没关系，顺序乱了，数字还齐。可现在是两个 1，少了一个 0。怎么一眼看出来？咱们按号码数人数。"]],
+["看懂老师那张柱状图","读数和出现次数","58",
+["理想情况    每个数恰好出现一次","横着看，底下写的是大家读到的数。竖着看，柱子多高，就是有几个人记了这个数。只放大课件最左边的 0 到 10，理想情况应该整整齐齐，都是 1。"],
+["单核实测    找 0 和 1 两个位置","看左边第一个位置，0 的柱子没了。紧挨着的 1 却长到了 2。刚才猜的漏号和重号，在老师的单核实验里就出现了。"],
+["单核实测    再往右找 2 和 8","再找一下，2 也没出现，8 却出现了两次。哪怕大家排队上一个核，只要主线程先改了字，后面的人就可能读错。"],
+["多核实测    10 被记了 6 次","切到课件那次多核实验。看最右边的 10，竟然有六个人都记了它。这里说的是这一次实验，重跑不一定一样。要想稳稳发对号，得换个发法。"]],
+["把顺序原封不动地再跑一次","一人一张纸","59",
+["① 主线程把 5 写到 X，交给甲","还是那个倒霉的顺序，甲先来，却一直没上班。这回主线程每轮单独领纸。第一张在 X，上面写 5，只交给甲。"],
+["② 新领一张 Y，写 6 交给乙","B 来了。甲的纸还没还，所以新领到的纸一定在别处，叫它 Y。主线程在 Y 写 6，X 上的 5 一笔没动。"],
+["③ 仍然是乙先读","让乙先上班。它去 Y 抄下 6，再把 Y 还了。X 呢？还好好放着，等甲来读。"],
+["④ 甲现在才看 X","甲就算晚到这一步，去 X 看，读到的还是 5。它也把纸还了。顺序跟出错那一遍一模一样，只改了每个人去哪里读。"],
+["⑤ 甲服务 A，乙服务 B","所以关键在于，交给一个人的那份参数，得一直保留到他读走。只在循环外领一次纸，大家反复在上面改，换到堆上照样会错。要是提前备好 100 个各自独立、一直有效的数组元素，也能办到。"]],
+["一个核里能多放一套书签吗？","超线程","36–42、课末补充",
+["线程甲的执行位置和寄存器","下课前老师又问到 CPU。咱们刚才说每条线程要记住执行到哪了。假如硬件只保留一套状态，要换另一个人做，就得先把原来那份保存好。"],
+["硬件多保留一套状态","那就在同一个物理核里，多留一套书签和寄存器状态。这样甲乙各自执行到哪儿，硬件都能记住。这是理解超线程的第一步。"],
+["甲在等数据，乙有机会用空闲资源","甲在等数据的时候，核里有些干活的部件闲着。要是乙手上恰好有能做的事，就有机会用上这些部件。"],
+["两套状态，共用部分执行资源","但干活的部件有不少还是共用的，所以速度不一定翻倍。机器再快，也不会替甲保住那张被人改掉的纸。最后回到服务器，还有个坑。"]],
+["交给甲以后，主线程能挂电话吗？","进程、事件与线程","29–34、47–50、60–61",
+["进程版    父进程 Close(5)","想想刚才的进程版。父进程把 A 交给子进程，马上关掉自己那份 5。可以这样做，因为父子各有一张表，子进程那条线还在。"],
+["事件版    一个人管很多条线","事件版靠一个人看哪条线有动静。A 吃饭不妨碍 B 聊天。哪条线聊完了，程序就把它从集合里移走，再关掉它。"],
+["线程版    大家共用一张描述符表","到了线程版，甲已经抄对了 5。主线程如果照搬进程版，也去关一次 5，会怎么样？他俩查的是同一张表，甲那边也跟着没法用了。"],
+["假设 5 号又分给了新客户 C","更糟的是，下一个人来了，系统有可能把空出来的 5 号分给 C。甲记住的数一点没变，拨过去，对面却换人了。"],
+["正确做法    甲先 echo(5)，用完再 Close(5)","重新来。主线程交出参数，接着迎接下一位。甲抄下 5，还掉纸条，给 A 回消息，聊完再挂。到这里整讲就串起来了。让不同客户不用互相等，还得保证每个人拿对号码，用完再关。"]]
+];
+
+const ink='var(--ink)',gray='var(--gray)',edge='var(--edge)',paper='var(--paper)',teal='var(--teal)',blue='var(--blue2)',red='var(--red2)',mint='var(--mint)',sky='var(--sky)',peach='var(--peach)';
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+function tx(x,y,t,z=19,c=ink,b=500,a='middle',m=false){return '<text x="'+x+'" y="'+y+'" text-anchor="'+a+'" dy=".34em" font-size="'+z+'" font-weight="'+b+'" fill="'+c+'"'+(m?' font-family="Consolas,monospace"':'')+'>'+esc(t)+'</text>'}
+function rect(x,y,w,h,f=paper,c=edge,r=9,b=1.6){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+f+'" stroke="'+c+'" stroke-width="'+b+'"/>'}
+function line(x,y,u,v,c=edge,b=2,d=''){return '<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+c+'" stroke-width="'+b+'" stroke-dasharray="'+(d||'none')+'"/>'}
+function path(d,f='none',c=ink,b=2){return '<path d="'+d+'" fill="'+f+'" stroke="'+c+'" stroke-width="'+b+'" stroke-linejoin="round" stroke-linecap="round"/>'}
+function circle(x,y,r,f=ink,c='none',b=1.6){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'" stroke="'+c+'" stroke-width="'+b+'"/>'}
+function arrow(x,y,u,v,c=teal,b=2.4){let a=Math.atan2(v-y,u-x),l=Math.min(10,Math.hypot(v-y,u-x)*.32);return line(x,y,u,v,c,b)+path('M'+(u-l*Math.cos(a-.54))+' '+(v-l*Math.sin(a-.54))+'L'+u+' '+v+'L'+(u-l*Math.cos(a+.54))+' '+(v-l*Math.sin(a+.54)),'none',c,b)}
+function pop(o,d=0){return '<g opacity="0"><animate attributeName="opacity" from="0" to="1" dur=".28s" begin="'+d+'s" fill="freeze"/>'+o+'</g>'}
+function take(o,x,y,d=0,t=.9){return pop('<g><animateTransform attributeName="transform" type="translate" from="'+x+' '+y+'" to="0 0" begin="'+d+'s" dur="'+t+'s" calcMode="spline" keySplines="0.23 0.8 0.33 1" keyTimes="0;1" fill="freeze"/>'+o+'</g>',d)}
+function fly(x,y,u,v,l='',c=teal,d=0,t=1){
+let w=String(l).replace(/[^\x00-\xff]/g,'aa').length*10+27;
+const item=l===''?circle(0,0,6,c,paper,2):rect(-w/2,-16,w,32,c,'none',8)+tx(0,0,l,19,paper,700);
+return '<g opacity="0"><animate attributeName="opacity" begin="'+d+'s" values="0;1;1;0" keyTimes="0;0.1;0.88;1" dur="'+t+'s" fill="freeze"/><animateTransform attributeName="transform" begin="'+d+'s" type="translate" from="'+x+' '+y+'" to="'+u+' '+v+'" dur="'+t+'s" fill="freeze"/>'+item+'</g>'}
+const atXY=(x,y,s)=>'<g transform="translate('+x+' '+y+')">'+s+'</g>';
+const heading=(x,y,t,c=ink,n=21)=>tx(x,y,t,n,c,650);
+function slip(x,y,a,v,c=teal,bg=mint,used=false){
+return atXY(x,y,path('M-63 -67 H37 L63 -41 V67 H-63Z',used?paper:bg,used?edge:c,2)+path('M37 -67 V-41 H63','none',used?edge:c)+tx(-6,-40,a,18,used?gray:c,550)+line(-47,-18,47,-18,used?edge:c,1.2)+tx(0,21,v,typeof v==='number'?44:19,used?gray:c,700)+(used?line(-49,49,42,-4,red,2.5):''))}
+function face(x,y,label,c=teal,b=mint){
+return atXY(x,y,circle(0,-12,18,b,c,2)+path('M-34 26 Q-33 5 0 5 Q33 5 34 26Z',b,c,2)+circle(-6,-13,1.8,c)+circle(6,-13,1.8,c)+tx(0,52,label,19,c,600))}
+function untilRead(o){return '<g>'+o+'<animate attributeName="opacity" from="1" to="0" begin=".84s" dur=".18s" fill="freeze"/></g>'}
+function sim(p,k){
+let s='';
+if(p===10){
+ s+=heading(100,32,'主线程')+heading(320,32,'共享的堆')+heading(540,32,'线程甲',k<2?gray:blue);
+ s+=line(209,47,209,280,edge,1,'5 6')+line(431,47,431,280,edge,1,'5 6');
+ s+=face(100,95,'connfdp')+tx(100,201,'0x1000',25,teal,600,'middle',true)+arrow(154,200,249,167);
+ const tag=slip(320,157,'0x1000',k?5:'空白');
+ s+=k?tag:take(tag,0,-35);
+ s+=tx(320,259,k?'纸上写着 5':'申请一个 int',18,gray);
+ if(k===1)s+=fly(108,119,320,178,'5');
+ if(k>=2){
+ s+=pop(face(542,95,k===2?'收到地址':'vargp',blue,sky)+tx(542,201,'0x1000',25,blue,600,'middle',true),k===2?.85:0);
+ if(k===2)s+=fly(100,198,540,198,'0x1000',blue,0,1.2);
+ if(k===3)s+=arrow(488,200,391,167,blue)+fly(486,198,386,166,'',blue);
+ if(k===4)s+=arrow(390,197,484,249,blue)+fly(359,181,530,258,'5',blue)+pop(heading(544,259,'connfd = 5',blue),.86);
+ }else s+=tx(540,145,'还没创建',19,gray);
+}
+else if(p===11){
+ const done=k>=5,closed=k>=4;
+ s+=heading(104,32,'堆上的纸条')+heading(320,32,'甲记住的数')+heading(536,32,'描述符表');
+ const old=slip(104,146,'0x1000',5);
+ if(k===2)s+='<g>'+old+'<animateTransform attributeName="transform" type="translate" from="0 0" to="0 60" dur=".7s" fill="freeze"/><animate attributeName="opacity" from="1" to="0" dur=".7s" fill="freeze"/></g>';
+ s+=k<2?old:pop(slip(104,146,'原位置','已释放',gray,paper,true),k===2?.55:0);
+ s+=done?pop(tx(320,150,'甲已退出',22,gray,600)):face(320,107,'工作线程甲',blue,sky)+tx(320,201,'5',42,blue,700);
+ s+=rect(447,75,177,139,paper,edge,9)+line(447,140,624,140,edge)+line(505,75,505,214,edge)+tx(476,106,'3',24,gray,650)+tx(564,106,'监听',19,gray);
+ s+=tx(476,177,'5',25,closed?gray:teal,650)+tx(564,177,closed?'已关闭':'客户 A',20,closed?gray:teal,600);
+ if(closed)s+=pop(line(456,197,608,157,red,3));
+ if(k===0)s+=arrow(176,173,279,198,blue)+fly(142,173,299,198,'5',blue);
+ if(k===3)s+=arrow(347,179,436,154,teal)+fly(347,179,436,154,'Hi',teal,1,.85)+arrow(436,186,347,208,blue)+fly(436,186,347,208,'Hi',blue,0,.85);
+ s+=tx(104,260,k>=2?'Free 完成':'还没还纸',18,k>=2?gray:teal,550)+pop(tx(320,260,done?'已回收线程资源':k?'已分离，继续干活':'尚未分离',18,done?gray:blue,550),k===1?.45:0)+tx(536,260,closed?'原连接已关闭':'5 号线还在',18,closed?red:teal,550);
+}
+else if([12,13,16].includes(p)){
+const good=p===16, intro=p===12;
+const b=!intro&&k>=1,over=b&&!good,x=good?101:147,top=good?76:150;
+s+=heading(x,19,good?'堆上分开存放':'主线程的栈',ink,18);
+function small(y,a,n,clr,fill,freed){
+ return rect(20,y-39,good?163:253,78,freed?paper:fill,freed?edge:clr,8)+tx(good?56:81,y,'地址 '+a,18,freed?gray:clr,600)+line(good?98:151,y-39,good?98:151,y+39,freed?edge:clr,1.6)+tx(good?141:211,y,freed?'已还':n,freed?17:32,freed?gray:clr,700);
+}
+if(good){
+ s+=k===3?untilRead(small(78,'X',5,teal,mint,false))+pop(small(78,'X',5,teal,mint,true),1.04):small(78,'X',5,teal,mint,k>=3);
+ s+=k===2?untilRead(small(219,'Y',6,blue,sky,false))+pop(small(219,'Y',6,blue,sky,true),1.04):b?pop(small(219,'Y',6,blue,sky,k>=2)):tx(101,219,'尚未分配',18,gray);
+}else{
+ s+=small(150,'X',intro&&k===0?'空':over?6:5,over?red:teal,over?peach:mint);
+ s+=tx(147,215,'connfd',20,gray,500,'middle',true);
+ if(over&&k===1)s+=fly(211,52,211,150,'6',red);
+}
+const actor=(y,v,who,addr,c,bg)=>rect(407,y-43,207,86,bg,c)+tx(451,y-15,who,20,c,700)+tx(451,y+17,'收到 '+addr,17,c,500)+line(497,y-43,497,y+43,c,1)+(v===-1?untilRead(tx(556,y,'读到几？',20,c,650)):tx(556,y,v===null?'还没读':v===-1?'读到几？':'读到 '+v,v===null?18:20,v===6&&who==='甲'?red:c,650));
+if(!intro||k>=2){
+ const n=intro?(k===3?-1:null):k>=3?good?5:6:null;
+ s+=actor(78,n,'甲','X',teal,mint);
+ if(n===null||n===-1)s+=arrow(399,78,good?193:282,good?78:132,teal);
+ if((intro&&k===2)||(!intro&&!k))s+=fly(good?180:270,good?78:132,402,78,'X',teal);
+ if(!intro&&k===3)s+=fly(good?183:269,good?78:134,546,78,good?'5':'6',good?teal:red);
+}else s+=tx(505,78,'甲还没上班',20,gray);
+if(b&&(good||k>=2)){
+ s+=actor(219,k>=2?6:null,'乙',good?'Y':'X',blue,sky);
+ if(k<=2&&!good||k===1)s+=arrow(399,219,good?193:282,good?219:166,blue);
+ if(k===2)s+=fly(good?180:268,good?219:170,551,219,'6',blue);
+ if(k===1)s+=fly(182,219,400,219,'Y',blue);
+}else s+=tx(506,219,'乙还没上班',18,gray);
+if(k===4)s+=pop(heading(326,151,good?'甲管 A，乙管 B':'都去管 B',good?teal:red,good?20:19),.15);
+if(intro&&k===3)s+=fly(268,130,526,78,'5',teal)+pop(rect(501,48,107,60,mint,'none',6)+tx(555,78,'读到 5',20,teal,650),1.02);
+}
+else if(p===14){
+ s+=heading(121,36,'主线程的循环变量')+slip(121,147,'&i',k>=2?1:0)+tx(121,257,'同一个地址',19,gray);
+ for(let i=0;i<2;i++){
+ const y=79+i*143,c=i?blue:teal,h=i?sky:mint;
+ if(k>=i+1){s+=arrow(191,134+30*i,370,y,c)+pop(face(417,y,'第'+(i+1)+'人',c,h))+
+ tx(546,y-18,'收到 &i',19,c,600)+tx(546,y+18,k===3?'记下 1':'还没读',21,k===3?red:gray,600);
+ if(k===i+1)s+=fly(187,135+i*30,393,y,'&i',c);
+ if(k===3)s+=fly(171,145,527,y+14,'1',red,i*.55,1.1);
+ }else s+=tx(465,y,'第'+(i+1)+'人还没来',19,gray);
+ }
+}
+else if(p===15){
+ const a=k===0?Array(11).fill(1):k===3?[0,0,0,0,0,0,1,1,1,1,6]:[0,2,0,1,1,1,1,1,2,0,1];
+ const mx=k===3?6:2;
+ s+=tx(19,26,'记录次数',18,gray,500,'start')+tx(342,24,k===3?'多核实测':k?'单核实测':'理想结果',19,ink,600,'end');
+ for(let i=0;i<=mx;i++){
+ const y=222-163*i/mx;s+=line(51,y,617,y,edge,1.5)+tx(32,y,i,18,gray)}
+ a.forEach((v,i)=>{
+ let x=77+i*51,h=v*163/mx,c=!k?teal:k===3?i===10?red:blue:(k===1?i<=1:i===2||i===8)?red:teal;
+ if(v)s+='<rect x="'+(x-14)+'" y="'+(222-h)+'" height="'+h+'" width="28" rx="3" fill="'+c+'"><animate attributeName="height" from="0" to="'+h+'" dur=".55s" fill="freeze"/><animate attributeName="y" from="222" to="'+(222-h)+'" dur=".55s" fill="freeze"/></rect>';
+ if(c===red||v===0)s+=pop(tx(x,206-h,v,18,c===red?red:gray,600),.45);
+ s+=tx(x,244,i,19,c===red?red:ink,600);
+ });
+ s+=tx(334,282,'线程读到的整数',18,gray);
+}
+else if(p===18){
+const kind=['进程','事件','线程','线程','线程'][k];
+s+=heading(110,28,kind+'版')+heading(341,28,k===0?'各自的表':'同一张表')+heading(540,28,'客户');
+if(k===0){
+ s+=face(106,88,'父进程')+face(106,218,'子进程',blue,sky);
+ for(let i=0;i<2;i++){let y=i?219:90;
+ s+=arrow(157,y,266,y,i?blue:teal)+rect(273,y-23,126,46,i?sky:paper,i?blue:edge)+tx(336,y,i?'5 号可用':'5 号已关',20,i?blue:gray,600);
+ if(i===0)s+=line(283,110,388,73,red,2.8);
+ }
+ s+=arrow(406,219,490,158,blue)+face(540,144,'A 在线',blue,sky)+fly(408,219,490,158,'Hi',blue);
+}else if(k===1){
+ s+=face(107,138,'事件循环')+rect(257,72,155,148,paper,edge,11);
+ [3,5,6].forEach((v,i)=>{let y=97+49*i; s+=tx(336,y,v===3?'3  监听':v===5?'5  等待':'6  可读',21,i===2?teal:gray,600);
+ if(i<2)s+=line(258,y+24,410,y+24,edge,1)});
+ s+=face(543,78,'A 吃饭',gray,paper)+face(543,217,'B 收到 Hi')+arrow(151,153,249,196)+arrow(424,195,498,210)+fly(424,196,498,210,'Hi');
+}else{
+ const ok=k===4,reuse=k===3;
+ s+=face(111,82,'主线程')+face(111,218,'甲记着 5',blue,sky);
+ s+=rect(252,104,169,90,ok?mint:peach,ok?teal:red)+tx(336,149,ok?'5 号还在':reuse?'5 号已复用':'5 号已关闭',21,ok?teal:red,600);
+ if(!ok)s+=arrow(155,77,246,115,red)+tx(213,64,'误关 5',18,red,600);
+ else s+=tx(229,72,'接新客户',18,teal,600);
+ s+=arrow(156,213,244,178,blue)+face(548,146,reuse?'新客户 C':ok?'原客户 A':'A 已断开',reuse?red:ok?teal:gray,reuse?peach:ok?mint:paper);
+ if(reuse||ok)s+=arrow(429,148,499,148,ok?teal:red)+fly(152,210,255,168,'5',blue,0,.7)+fly(427,148,500,148,'Hi',ok?teal:red,.8,.9);
+ else s+=line(435,148,491,148,gray,2,'5 5')+tx(463,145,'×',34,red,700);
+ s+=pop(tx(386,261,ok?'甲在聊完之后关 5':reuse?'数字还是 5，对面换成了 C':'甲没有自己的那份 5',20,ok?teal:red,600),.65);
+}}
+return s}
+function drawing(p,k){return p<=6?drawFirst(p,k):p<=9||p===17?drawMiddle(p,k):sim(p,k)}
+
+
+function drawFirst(p,k){
+  let s='';
+  const g=(x,y,t,r=0)=>'<g transform="translate('+x+' '+y+') rotate('+r+')">'+t+'</g>';
+  const mono=(x,y,t,c=ink,z=20)=>tx(x,y,t,z,c,600,'middle',true);
+  const num=(x,y,t,c=teal,b=mint)=>circle(x,y,20,b,c,2)+mono(x,y,t,c,22);
+  const client=(x,y,t,c=teal,b=mint,asleep=false)=>g(x,y,
+    rect(-39,-29,78,52,paper,c,5,2.5)+rect(-33,-23,66,40,b,'none',3)+
+    path('M-39 23 H39 L48 30 Q48 34 43 34 H-43 Q-48 34 -48 30 Z',paper,c,2.5)+
+    line(-10,28,10,28,c,2)+tx(0,-2,t,24,c,700)+
+    (asleep?tx(44,-38,'z Z',18,gray,600):''));
+  const server=(x,y,c=ink)=>g(x,y,[0,1,2].map(i=>{
+    let yy=i*30-43;
+    return rect(-45,yy,90,27,paper,c,5,2)+circle(-31,yy+14,4,i===1?blue:teal)+
+    [0,1,2,3].map(a=>line(7+a*7,yy+9,7+a*7,yy+18,c,2.3)).join('');
+  }).join('')+line(-32,45,-32,50,c,7)+line(32,45,32,50,c,7));
+  const person=(x,y,c,b)=>g(x,y,circle(0,-18,15,b,c,2.5)+
+    path('M-28 29 V20 Q-27 4 -9 4 H9 Q27 4 28 20 V29 Z',b,c,2.5));
+  if(p===1){
+    if(k<2){
+      s+=client(98,139,'A')+server(538,139);
+      s+=tx(98,222,'客户端 A',20,ink,600)+tx(538,222,'回声服务器',20,ink,600);
+      s+=arrow(160,112,475,112,k?gray:teal)+mono(317,85,'Hi',k?gray:teal,24);
+      s+=k?arrow(475,164,160,164,blue)+fly(465,164,165,164,'Hi',blue)+pop(mono(317,193,'Hi',blue,24),.65):fly(168,112,467,112,'Hi');
+    }else{
+      s+=server(306,143)+tx(306,224,'服务器',20,ink,600);
+      for(let i=0;i<2;i++){
+        let y=74+143*i,c=i?blue:teal,b=i?sky:mint;
+        s+=client(69,y,i?'B':'A',c,b)+arrow(130,y,252,123+i*40,c)+num(176,y+(i?-18:18),5+i,c,b);
+        s+=arrow(361,123+i*40,485,y,c)+person(533,y,c,b)+tx(533,y+55,i?'线程乙':'线程甲',19,c,600);
+        if(k===2)s+=fly(376,123+i*40,475,y,''+(5+i),c,.3*i);
+        else s+=pop(num(597,y,6,red,peach),i*.15);
+      }
+      if(k===3)s+=pop(tx(596,144,'？',36,red,700),.5);
+    }
+  }else if(p===2){
+    const car=(x,y,c,b,r=0)=>g(x,y,
+      [-1,1].map(i=>[-1,1].map(j=>rect(27*i-10,22*j-4,20,8,ink,'none',3)).join('')).join('')+
+      path('M-47 -14 Q-46 -22 -36 -22 H29 Q46 -22 47 -12 V12 Q46 22 29 22 H-36 Q-46 22 -47 14 Z',b,c,2.5)+
+      path('M-30 -15 L-21 -18 H14 L26 -12 V12 L14 18 H-21 L-30 15 Z',c,'none',0)+
+      rect(-19,-14,30,28,b,'none',4)+line(40,-14,40,-7,c,3)+line(40,7,40,14,c,3)+line(-40,-14,-40,-6,red,3)+line(-40,6,-40,14,red,3),r);
+    if(k===0){
+      s+=path('M267 147 V23 H373 V147','none',gray,3)+tx(320,88,'P',46,gray,600);
+      for(const i of [-1,1]){
+        s+=arrow(320+i*105,196,320+i*32,138,i<0?teal:blue,3);
+        s+=take(car(320+i*161,233,i<0?teal:blue,i<0?mint:sky,i<0?-32:212),i*79,36);
+        s+=tx(320+i*177,123,'空车位',20,i<0?teal:blue,600);
+      }
+    }else if(k===1||k===2){
+      s+=circle(320,142,76,paper,edge,3)+circle(320,142,59,paper,edge,2);
+      s+=path('M283 146 Q294 113 325 124 Q343 112 358 142 Q367 166 330 171 Q276 180 283 146 Z','#F6DDAB','#BC8741',2);
+      s+=circle(304,147,8,teal)+circle(334,141,9,'#D9734D')+circle(321,157,6,teal);
+      for(const i of [-1,1]){
+        let c=i<0?teal:blue;
+        s+=person(320+226*i,145,c,i<0?mint:sky)+tx(320+226*i,202,i<0?'甲':'乙',20,c,600);
+        const utensil=i<0?path('M-5 53 V-36 Q-3 -53 10 -53 V6 H4 V53 Z',mint,c,2.8):
+          path('M-11 -53 V-22 Q-11 -13 -4 -13 V53 H4 V-13 Q11 -13 11 -22 V-53 M-4 -53 V-25 M4 -53 V-25',sky,c,3);
+        let u=g(320+160*i,143,utensil);
+        s+=k===1?u:'<g>'+u+'<animateTransform attributeName="transform" type="translate" values="0 0;'+(-i*57)+' 0;'+(-i*57)+' 0;0 0;0 0" dur="1.25s" repeatCount="3"/></g>';
+        s+=tx(320+197*i,47,k===1?(i<0?'等叉子':'等刀子'):'放下，再拿',19,k===1?red:c,600);
+      }
+      s+=tx(320,262,k===1?'各拿一件，等另一件':'两人同时让步，又同时伸手',20,ink,600);
+    }else{
+      s+=rect(10,50,620,90,'#ECF0F2','none',0)+rect(275,130,90,160,'#ECF0F2','none',0);
+      s+=line(10,50,630,50,gray)+line(10,140,275,140,gray)+line(365,140,630,140,gray)+line(275,140,275,290,gray)+line(365,140,365,290,gray);
+      s+=line(282,158,358,158,red,4)+car(320,224,blue,sky,-90)+tx(443,222,'支路等待',20,blue,600)+tx(87,23,'主路优先',20,teal,600);
+      s+='<svg x="10" y="51" width="620" height="88" overflow="hidden"><g>'+[-1,0,1,2,3,4].map(i=>car(62+i*124,44,teal,mint)).join('')+'<animateTransform attributeName="transform" type="translate" from="0 0" to="124 0" dur=".85s" repeatCount="5"/></g></svg>';
+    }
+  }else if(p===3){
+    s+=rect(18,17,219,264,paper,gray,12,2)+tx(127,45,'打印机房',20,ink,600);
+    s+=g(127,122,rect(-46,-43,92,60,paper,ink,4,2)+line(-31,-30,30,-30,edge,3)+
+      rect(-68,-16,136,59,mint,teal,9,2.5)+circle(47,-2,4,teal)+rect(-48,15,96,14,ink,'none',3)+
+      (k===0?take(rect(-41,22,82,47,paper,ink,3,2)+mono(0,46,'Hi',ink,18),0,-22,.05,.8):rect(-41,22,82,47,paper,ink,3,2)+mono(0,46,'Hi',ink,18)));
+    s+=rect(39,217,176,43,peach,red,6,2)+tx(127,239,'正在使用',20,red,600);
+    s+=person(354,80,teal,mint)+tx(450,67,'主程序',21,teal,600)+mono(450,99,'printf',teal);
+    s+=arrow(314,79,243,79,teal)+tx(279,54,'持锁',18,teal,600);
+    if(k>0)s+=pop(tx(354,25,'Ⅱ',23,red,700)+path('M339 137 L326 162 H340 L336 185 L358 153 H344 L353 137 Z','#F0B240','#B87B22',1.6)+tx(406,159,'信号',19,red,600));
+    if(k>=2){
+      s+=pop(person(354,233,blue,sky)+tx(458,219,'处理函数',21,blue,600)+mono(458,251,'printf',blue));
+      s+=arrow(315,237,243,237,red)+tx(279,213,'等锁',18,red,600);
+    }
+    if(k===3)s+=pop(line(511,79,589,79,red,2.4)+line(589,79,589,230,red,2.4)+arrow(589,230,518,230,red)+rect(541,137,89,42,peach,'none',6)+tx(585,159,'等返回',19,red,600),.1);
+  }else if(p===4){
+    s+=client(68,76,'A',teal,mint,k>=2)+server(530,140)+num(413,76,5);
+    s+=num(413,224,3,blue,sky)+tx(413,269,'监听',18,blue,600);
+    s+=line(433,76,485,107,teal,2.5)+line(433,224,485,174,blue,2.5);
+    s+=tx(529,50,k>=2?'read(5)':'echo(5)',21,k>=2?red:ink,600,'middle',true);
+    if(k===0)s+=arrow(125,77,387,77)+fly(129,77,381,77,'A')+mono(252,46,'accept(3)');
+    else if(k===1)s+=arrow(125,60,384,60)+arrow(384,96,125,96,blue)+fly(131,60,380,60,'Hi',teal,0,.8)+fly(380,96,131,96,'Hi',blue,.85,.8);
+    else s+=line(127,76,393,76,gray,2,'7 6')+tx(248,49,'连接还在',19,gray,500)+tx(68,139,'去吃饭',19,gray,600)+tx(529,212,'等 A 输入',19,red,600);
+    if(k>=3){
+      s+=client(68,224,'B',blue,sky)+arrow(125,224,241,224,blue)+rect(249,198,111,52,sky,blue,5,2);
+      s+=tx(304,172,'内核缓冲区',18,blue,600)+pop(mono(304,224,'Hi',blue,22),k===3?.8:0);
+      if(k===3)s+=fly(126,224,278,224,'Hi',blue,0,.8);
+      else s+=pop(tx(68,280,'等回声',19,red,600)+line(291,268,135,268,red,2,'6 5')+line(123,260,123,276,red,3));
+    }
+  }else if(p===5){
+    const proc=(y,isChild)=>{
+      const c=isChild?blue:teal,b=isChild?sky:mint;
+      let r=rect(20,y-41,255,82,paper,c,9,2)+tx(80,y,isChild?'子进程':'父进程',20,c,600);
+      for(let i=0;i<2;i++){
+        let x=165+i*70,closed=k>=2&&(isChild?!i:i);
+        if(closed&&k>=3&&!isChild){r+=tx(x,y,'B',20,teal,700);continue;}
+        r+=num(x,y,3+2*i,closed?gray:c,closed?paper:b);
+        if(closed)r+=line(x-18,y+18,x+18,y-18,red,3);
+      }
+      return r;
+    };
+    s+=proc(61,false);
+    if(k>0&&k<4)s+=k===1?take(proc(233,true),0,-145):proc(233,true);
+    if(k===4)s+=pop(rect(20,191,255,82,paper,gray,9,2)+tx(147,232,'子进程已退出',20,gray,600));
+    if(k===5)s+=pop(mono(146,155,'waitpid()',teal,22)+tx(146,200,'已回收子进程',20,teal,600));
+    if(k===1)s+=mono(147,149,'fork()',ink,20);
+    if(k===2)s+=mono(147,148,'close(5)    close(3)',red,18);
+    if(k===3)s+=pop(client(546,57,'B')+arrow(481,57,287,57,teal)+fly(476,57,290,57,'B',teal));
+    if(k===4)s+=arrow(145,185,145,108,red)+rect(86,126,118,34,paper,'none',4)+mono(145,143,'SIGCHLD',red,19);
+    if(k<2)s+=arrow(277,61,448,146,teal);
+    if(k>0&&k<4)s+=arrow(277,233,448,185,blue);
+    if(k===2)s+=pop(tx(355,79,'关闭 5',19,red,600));
+    const n=k>=4?0:k===1?2:1;
+    s+=rect(455,118,169,99,n?mint:paper,n?teal:gray,10,2)+tx(539,148,'A 的连接',20,n?ink:gray,600)+tx(539,187,'引用数  '+n,21,n?teal:gray,700);
+    if(k===3)s+=tx(400,246,'等 A 输入',18,blue,600);
+    if(k>=4)s+=tx(539,249,'连接已关闭',19,gray,500);
+  }else if(p===6){
+    if(k<4){
+      const fds=[3,5,6];
+      s+=mono(320,29,'select()',ink,23)+line(116,63,524,63,gray,2)+line(320,45,320,63,gray,2);
+      for(let i=0;i<3;i++){
+        let x=116+204*i,active=i===2&&(k===1||k===2)||i===0&&k===3,c=active?teal:gray;
+        s+=line(x,63,x,87,c,2)+num(x,107,fds[i],c,active?mint:paper);
+        if(i>0)s+=client(x,237,i===1?'A':'B',i===1?teal:blue,i===1?mint:sky,k>0&&i===1);
+        if(!active)s+=tx(x,164,i===0?'监听':k===0?'等输入':'无新数据',19,gray,500);
+        if(active&&i===2){
+          let a=k===1?202:132,b=k===1?132:202;
+          s+=arrow(x,a,x,b,blue)+fly(x,a,x,b,'Hi',blue,0,.75)+tx(x+59,166,k===1?'可读':'回声',18,blue,600);
+        }
+        if(active&&i===0)s+=take(client(x,237,'C'),-55,0)+mono(x,165,'accept(3)',teal,19);
+      }
+    }else if(k===4){
+      s+=mono(319,42,'select()',ink,24);
+      [3,10,7,4,12,5].forEach((v,i)=>{
+        let x=70+100*i,live=[3,7,12,5].includes(v);
+        s+=num(x,114,v,live?teal:gray,live?mint:paper)+tx(x,164,v===3?'监听':'连接',18,gray);
+        if(live)s+=pop(arrow(x,188,x,220,teal)+tx(x,250,'就绪',20,teal,600),.08*i);
+        else s+=tx(x,250,'等待',19,gray);
+      });
+    }else{
+      [7,12].forEach((f,i)=>{
+        let y=80+138*i,c=i?teal:blue;
+        s+=num(56,y,f,c,i?mint:sky)+arrow(87,y,163,y,c)+fly(87,y,158,y,'',c,.1*i,.7);
+        s+=rect(171,y-32,207,64,i?mint:sky,c,6,2)+pop(mono(274,y,i?'hello ↵':'hel',c,23),.45);
+        if(i===0)s+=tx(496,y,'暂存，等下一段',19,blue,600);
+        else s+=arrow(389,y,521,y)+fly(391,y,520,y,'hello',teal,.85)+client(576,y,'',teal,mint)+pop(mono(576,y,'hello',teal,18),1.6);
+      });
+    }
+  }
+  return s;
+}
+
+function drawMiddle(p,k){
+  let g='';
+  const label=(x,y,s,c=ink,z=19)=>tx(x,y,s,z,c,650);
+  const code=(x,y,s,c=ink,z=19)=>tx(x,y,s,z,c,600,'middle',true);
+  const panel=(x,y,w,h,b,s,c)=>rect(x,y,w,h,b,c,8,1.5)+label(x+w/2,y+h/2,s,c,18);
+  if(p===7){
+    g+=rect(9,7,622,286,paper,edge,16,2)+label(320,29,'一个进程',ink,21);
+    const thread=(x,t,c,f,stack)=>{
+      return rect(x,50,282,121,f,c,10)+label(x+141,73,t,c,19)
+        +rect(x+12,95,126,63,paper,c,6)
+        +code(x+75,113,'PC   SP',c)+label(x+75,140,'寄存器',ink,18)
+        +rect(x+150,95,120,63,paper,c,6)+label(x+210,112,'栈',ink,18)
+        +line(x+151,126,x+269,126,edge,1.5)
+        +code(x+210,142,stack,c,18);
+    };
+    g+=thread(27,'主线程监听',teal,mint,k===3?'':'局部变量');
+    if(k>0){
+      const b=thread(331,'工作线程回复客户',blue,sky,k===3?'&connfd':'局部变量');
+      g+=k===1?take(b,0,23):b;
+    }else{
+      g+=arrow(559,112,319,112,teal)+fly(555,112,319,112,'连接请求',teal,0.2,1.6)
+        +code(444,86,'accept()',teal,20);
+    }
+    if(k>=2){
+      const shared=rect(27,219,586,59,mint,teal,9)+label(78,249,'共享',teal,19)
+        +line(126,232,126,266,teal,1.5)+label(180,249,'堆')+label(317,249,'全局变量')
+        +label(506,249,'描述符表');
+      g+=k===2?take(shared,0,12,.1):shared;
+      if(k===2){
+        for(const x of [168,472])g+=arrow(x,174,x,215,teal)+fly(x,174,x,215,'',teal,.35,.85);
+      }else{
+        g+=path('M541 158 V195 H237','none',red,2.6)+arrow(237,195,237,159,red,2.6)
+          +fly(541,158,541,195,'',red,0,.26)+fly(541,195,237,195,'',red,.26,1.18)
+          +fly(237,195,237,159,'',red,1.44,.26)
+          +pop(rect(178,127,118,30,peach,red,5)+code(237,142,'connfd',red,18),1.64);
+      }
+    }else{
+      g+=pop(label(320,237,k===0?'此时只有一条控制流':'各自保存执行位置和栈指针',gray,20),.3);
+    }
+  }else if(p===8){
+    const left=111,step=123;
+    const x=n=>left+n*step;
+    const bar=(a,b,y,name,c,delay,dur=.65)=>{
+      const start=x(a)+2,w=x(b)-x(a)-4;
+      return '<g transform="translate('+start+' '+(y-22)+')"><g>'
+        +'<animateTransform attributeName="transform" type="scale" from="0.001 1" to="1 1" dur="'+dur+'s" begin="'+delay+'s" fill="freeze"/>'
+        +rect(0,0,w,44,c,c,6,0)+'</g></g>'
+        +pop(code((x(a)+x(b))/2,y,name,paper,21),delay+dur*.65);
+    };
+    const axis=(y,bottom)=>{
+      let a=arrow(103,y,622,y,gray,1.9)+label(58,y,'时间',gray,18);
+      for(let i=0;i<=4;i++)a+=line(x(i),y+3,x(i),bottom,edge,1.4,'4 5');
+      return a;
+    };
+    const run=(a,b,y,name,c,d,dur=.65)=>pop(bar(a,b,y,name,c,d,dur),d);
+    if(k!==3){
+      g+=label(320,21,'单核调度',ink,21)+axis(52,248);
+      ['A','B','C'].forEach((s,n)=>{
+        const y=92+64*n;
+        g+=label(57,y,'线程 '+s,[teal,blue,red][n],18)+line(left,y,x(4),y,edge,1.4);
+      });
+      g+=run(0,1,92,'A',teal,0,.52);
+      if(k===0){
+        g+=pop(label(404,76,'A 还没有结束',teal,19),.54)+line(x(1),92,x(4),92,teal,2,'7 7');
+      }else{
+        const delays=k===1?[.62,1.35,2.08]:[.05,.1,.15];
+        g+=run(1,2,156,'B',blue,delays[0])+run(2,3,220,'C',red,delays[1])
+          +run(3,4,92,'A',teal,delays[2]);
+        if(k===2){
+          g+=pop(line(x(1),92,x(3),92,teal,2.3,'7 5')+label(357,77,'A 暂停',teal,18),.68)
+            +pop(label(320,277,'A 与 B、C 都并发，B 与 C 顺序执行',ink,19),.95);
+        }else g+=pop(label(320,277,'同一时刻只有一个线程在执行',gray,19),2.6);
+      }
+    }else{
+      g+=label(320,21,'双核调度',ink,21)+axis(52,238);
+      g+=label(57,103,'核 1',ink,20)+label(57,191,'核 2',ink,20)
+        +rect(x(1),59,2*step,176,mint,'none',0,0)
+        +run(0,4,103,'A',teal,0,2.8)+run(1,2,191,'B',blue,.7,.7)+run(2,3,191,'C',red,1.4,.7)
+        +pop(label(320,271,'A 和 B 可以同时执行，随后 A 和 C 同时执行',ink,19),1.8);
+    }
+  }else if(p===9){
+    const skip=k===4;
+    g+=label(159,25,'主线程',teal,21)+label(483,25,'工作线程',k===0?gray:blue,21)
+      +rect(39,49,562,45,mint,teal,7)+code(320,71,'Pthread_create(&tid, NULL, thread, NULL)',teal,20);
+    if(k===0){
+      g+=arrow(158,97,158,164,teal)+fly(158,97,158,164,'',teal,.15,.8)
+        +pop(label(158,190,'创建成功，取得 tid',teal,19),.8)
+        +pop(code(482,190,'thread(NULL)',blue,20),1.25);
+    }else{
+      g+=line(320,112,320,281,edge,1.5,'4 5')
+        +arrow(158,96,158,122,teal)+arrow(482,96,482,122,blue);
+      if(skip){
+        g+=take(panel(42,126,232,42,peach,'跳过 join',red),0,-15)
+          +pop(code(158,202,'main 返回',red,20),.5)
+          +pop(label(158,255,'整个进程结束',red,20),.95)
+          +pop(label(482,147,'还没轮到它运行',gray,18),.35)
+          +pop(code(482,202,'Hello, world!',gray,20)+line(394,202,570,202,red,3),1.15)
+          +pop(label(482,255,'可能没有输出',red,20),1.45);
+      }else{
+        g+=take(rect(22,126,272,42,mint,teal,8)+code(158,147,'Pthread_join(tid, NULL)',teal,18),0,-14)
+          +take(rect(365,126,234,42,sky,blue,8)+code(482,147,'thread(NULL)',blue,20),0,-14,.1);
+        if(k<3)g+=pop(label(158,215,'等待工作线程结束',teal,19),.48);
+        if(k>=2)g+=pop(code(482,198,'Hello, world!',blue,20),.3)+pop(code(482,250,'return NULL;',blue,19),.95);
+        if(k===3)g+=arrow(395,251,245,207,teal)+fly(395,251,245,207,'',teal,1,.65)
+          +pop(label(158,207,'join 返回',teal,20),1.55)+pop(label(158,256,'main 返回',ink,20),2.0);
+      }
+    }
+  }else if(p===17){
+    g+=rect(11,8,618,284,paper,edge,15,2)+label(320,31,'一个物理核',ink,21);
+    const state=(x,s,c,f)=>rect(x,55,254,78,f,c,9)+label(x+127,77,s,c,19)
+      +code(x+127,109,'PC   SP   通用寄存器',ink,18);
+    g+=state(40,'线程甲的状态',teal,mint);
+    if(k>=1){
+      const b=state(346,'线程乙的状态',blue,sky);
+      g+=k===1?take(b,20,0,.15):b;
+    }
+    g+=rect(87,210,466,60,k===2?sky:mint,k===2?blue:teal,9)
+      +label(320,240,['执行单元正在执行甲的指令','执行单元','执行单元可以处理乙的指令','两个硬件线程共用执行资源'][k],k===2?blue:teal,20);
+    if(k===2){
+      g+=line(167,134,167,155,gray,2,'4 4')+pop(label(167,176,'甲等待数据',red,19),.1);
+    }else g+=arrow(167,135,167,207,teal)+fly(167,135,167,207,'',teal,.2,1);
+    if(k>=1)g+=arrow(473,135,473,207,blue)+fly(473,135,473,207,'',blue,k===1?.65:.25,1.1);
+    if(k===3)g+=pop(label(320,172,'共享',ink,19),.65);
+  }
+  return g;
+}
+
+function lanes(mode){
+let s='';
+const tw=78,X=i=>123+tw*i,colors=[teal,blue],cell=(x,y,l,c,d)=>take(rect(x,y,tw-5,37,c,'none',5)+tx(x+(tw-5)/2,y+18,l,18,paper,600),-8,0,d,.44);
+const rows=mode===0?['顺序','并发','并行']:['线程甲','线程乙'];
+if(mode===0){
+ s+=tx(320,25,'同样两份工作，每份分成三步',21,ink,650);
+ for(let z=0;z<3;z++){
+ let y=[64,129,190][z];
+ s+=tx(59,z===2?y+41:y+18,rows[z],20,ink,650);
+ for(let n=0;n<6;n++){
+ let i=z===0?Math.trunc(n/3):n%2,j=z===0?n%3:Math.trunc(n/2),t=z===2?j:n;
+ s+=cell(X(t),y+(z===2&&i?44:0),(i?'乙':'甲')+(j+1),colors[i],t*.5);
+ }
+ }
+ s+=pop(tx(489,230,'同一刻，两边都在跑',19,teal,650),1.45);
+ s+=arrow(124,288,600,288,gray,1.6)+tx(60,285,'时间',17,gray);
+}else{
+ s+=heading(320,20,'单核轮流执行，也可能读错',ink,21);
+ const events=[['主线程',teal],['线程甲',blue]];
+ for(let j=0;j<2;j++){let y=93+j*106;s+=tx(65,y,events[j][0],20,events[j][1],650)+line(127,y,611,y,edge,2);}
+ ['写入 5','把地址给甲','改成 6','读到 6'].forEach((v,i)=>{
+ const x=125+121*i,y=i===3?200:93,c=i===2?red:i===3?blue:teal;
+ s+=take(rect(x,y-26,112,52,i===2?peach:i===3?sky:mint,c)+tx(x+56,y,v,18,c,650),0,-8,i*.88,.6);
+ if(i===1)s+=pop(tx(304,164,'甲还没读',18,gray),1);
+ });
+ s+=pop(arrow(425,126,532,168,red)+tx(320,267,'甲拿到地址时，纸上还写着 5',20,ink,600),2.45);
+}
+return s;
+}
+story[0][5][0]='A 用 5，B 用 6';
+story[0].push(['先分清并发和并行','看最上面，先做完甲再做乙，叫顺序执行。中间，甲还没做完就换乙做，两件事在同一段时间里都在推进，这就是并发。最下面，两边在同一瞬间真能一起做，叫并行。并行也是并发的一种。']);
+story[1][3][1]='老师开头为什么讲抢车位？两辆车都看见空位，都打算停进去。并发时，刚看见的情况，一转眼就可能变了。程序里，两条线程没协调好就去碰同一个普通变量，至少一方还要写，这就可能发生数据竞争。';
+story[1].push(['只让一个人动手，也会出错吗？','记得开头的 5 和 6 吗？主线程写下 5，招呼甲去看。甲还没动，主线程就改成了 6。轮到甲时，纸上已经是 6。全程一次只跑一条线程。老师在讲并发要解决的问题，顺序一变，结果会不会错？会不会有人一直等？']);
+story[2][3][1]='先看一个真能卡住的例子。还记得信号处理函数里为什么别随便用 printf 吗？按老师的例子，把输出缓冲区想成打印机房。你进屋打印，先把门牌挂成“使用中”。';
+story[7][3][1]='先把客户放一边，图里的 A、B、C 代表三条线程。先假设只有一个核，也没开超线程，同一时刻只能跑一条线程。先让 A 做一会儿，事情还没干完。';
+story[7][6][1]='换成两个核，沿着时间轴挑一个时刻，竖着看。核 1 在跑 A，核 2 同时在跑 B，这就是并行。只看两件事从开始到结束的时间段有没有重叠，那是在判断并发。';
+story[7].push(['不换工作，只换安排','再把两件活都切成三步。第一排，甲做完才轮到乙，是顺序执行。第二排，甲乙轮着做，是并发，没并行。最下面两排，同一列能看到甲乙一起做，既并发又并行。']);
+story[11][3][1]='主线程说，每来一位客户就领张纸，多麻烦。我桌上有张草稿纸，反复用这一张行不行？这张纸在主线程的栈上，位置叫 X。这回工作线程也得去掉 Free 那一行，栈上的东西不能拿去 free。';
+story[12][7][1]='系统给了两个号码，可两个人都去同一张会改字的纸上找。主线程睡一秒也没法保证甲读完。这个动画只演了一种可能。按 C 的规则，这样读写同一个普通变量，缺少同步，属于数据竞争，程序行为未定义。';
+story[4][7][1]='等 A 断开，子进程关掉最后那份 5，然后退出。内核还留着它的退出记录，并用 SIGCHLD 提醒父进程。在父进程领走记录之前，退出的孩子处在僵尸状态，已经不干活了。';
+story[8][3][1]='先拿打招呼的小程序试试。第一项让系统把新线程的编号写进 tid，第二项选默认设置，第三项指明从哪个函数开始，第四项是交给这个函数的东西。这回什么也不用带。';
+function illustration(p,k){
+if(p===1&&k===4||p===8&&k===4)return lanes(0);
+if(p===2&&k===4)return lanes(1);
+if(p===5&&k===6){
+ let s=heading(320,25,'一次通知，已有两个子进程退出',ink,20);
+ const rows=[['第一次','返回 21','收走 21 的退出记录'],['第二次','返回 22','收走 22 的退出记录'],['第三次','返回 0','23 还在工作，先回去接人']];
+ rows.forEach((v,i)=>{
+ const y=82+i*63,c=i===2?blue:teal;
+ s+=take(tx(76,y,v[0],19,gray,600)+arrow(119,y,162,y,c)+rect(171,y-23,136,46,i===2?sky:mint,c)+tx(239,y,v[1],20,c,650)+tx(334,y,v[2],19,ink,550,'start'),-15,0,i*1.25,.65);
+ });
+ return s+pop(tx(320,268,'waitpid 每次最多收一个',19,teal,650),3.1)
+}
+return drawing(p,k);
+}
+
+story[4].push(['假设有三个子进程，编号 21、22、23','举个例子，21 和 22 都退出了，23 还在跟客户聊天。父进程收到一次通知，第一次调用收走 21，第二次收走 22。再问还有没有，返回 0。因为设了 WNOHANG，父进程不用等 23，可以回前台了。']);
+
+const $=id=>document.getElementById(id);
+function checkTheme(){
+ const style=getComputedStyle($('probe'));
+ const luminance=c=>{const rgb=c.match(/\d+/g)||[];return Number(rgb[0])*.213+Number(rgb[1])*.715+Number(rgb[2])*.072};
+ document.body.classList.toggle('compensate',!matchMedia('(forced-colors:active)').matches&&luminance(style.backgroundColor)<100&&luminance(style.color)>160);
+}
+checkTheme();
+['(forced-colors:active)','(prefers-color-scheme:dark)'].forEach(q=>matchMedia(q).addEventListener('change',checkTheme));
+const paths={left:'M15 5 8 12l7 7',right:'M9 5l7 7-7 7',restart:'M4 10a8 8 0 1 1 2 8M4 4v6h6',pause:'M8 5v14 M16 5v14',play:'M6 4l13 8-13 8z',voice:'M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7 7 0 14',prev:'M6 5v14 M18 5l-9 7 9 7z',next:'M18 5v14 M6 5l9 7-9 7z'};
+function icon(key){return '<svg class="ic" viewBox="0 0 24 24" fill="'+(key==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="'+(key==='pause'?3.2:1.9)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[key]+'"/></svg>'}
+$('back').innerHTML=icon('left')+'上一页';
+$('forward').innerHTML='下一页'+icon('right');
+$('prev').innerHTML=icon('prev')+'上一步';
+$('next').innerHTML='下一步'+icon('next');
+$('redo').innerHTML=icon('restart')+'重看这步';
+$('voice').innerHTML=icon('voice')+'朗读';
+const pad=n=>('0'+n).slice(-2);
+const groups={1:'从抢车位说起',4:'A 不说话，B 能先聊吗',7:'换成线程会怎样',12:'追踪消失的 5 号'};
+const links=[];
+story.forEach((el,i)=>{
+ const p=i+1;
+ if(groups[p])$('nav').insertAdjacentHTML('beforeend','<h2>'+groups[p]+'</h2>');
+ const a=document.createElement('button');
+ a.innerHTML='<i>'+pad(p)+'</i>'+el[1]; a.onclick=()=>go(p,0);
+ $('nav').appendChild(a);links.push(a);
+ $('mobile').add(new Option(pad(p)+'  '+el[1],p));
+});
+let page=1,k=0,playing=false,ended=false,elapsed=0,start=0,elapsedWall=0,frame=0,delay=0,speed=1,svg=null;
+const count=p=>story[p-1].length-3;
+const last=()=>page===story.length&&k===count(page)-1;
+const dur=s=>Math.max(6300,2000+184*(s.replace(/[a-zA-Z ]+/g,'字字').length));
+const synth=window.speechSynthesis;
+let voiceOn=false,available,voiceToken=0,speechWaiting=false,speechPaused=false,timer;
+function toast(s){clearTimeout(timer);$('message').hidden=false;$('message').textContent=s;timer=setTimeout(()=>$('message').hidden=true,3800)}
+function findVoice(){
+ const v=(synth?.getVoices()||[]).filter(x=>x.localService&&/^(zh|cmn)([-_]|$)/i.test(x.lang));
+ available=v.find(x=>/^(zh|cmn)[-_](CN|Hans)/i.test(x.lang))||v[0];
+}
+findVoice();
+synth?.addEventListener('voiceschanged',findVoice);
+function silence(){
+ voiceToken++;
+ if(speechWaiting||speechPaused){synth?.cancel();synth?.resume()}
+ speechWaiting=speechPaused=false;
+}
+function speak(){
+ if(!voiceOn||!available)return;
+ silence();let id=voiceToken;
+ const t=$('caption').textContent.replaceAll('listenfd','监听描述符').replaceAll('connfdp','连接描述符指针').replaceAll('connfd','连接描述符').replaceAll('vargp','参数指针').replaceAll('0x1000','十六进制一千').replaceAll('SIGCHLD','子进程状态变化信号').replaceAll('WNOHANG','非阻塞选项').replaceAll('I/O','I O').replaceAll('printf','print f').replaceAll('0 到 99','零 到 九十九');
+ let u=new SpeechSynthesisUtterance(t);u.lang=available.lang;u.voice=available;u.rate=speed*.98;
+ speechWaiting=true;
+ u.onend=()=>{if(id===voiceToken){speechWaiting=false;elapsedWall=Math.max(elapsedWall,delay/speed-650);elapsed=delay-650*speed;}};
+ u.onerror=()=>{if(id===voiceToken){speechWaiting=false;voiceOn=false;$('voice').setAttribute('aria-pressed','false');toast('本机语音暂不可用，继续看字幕。')}};
+ synth.speak(u);
+}
+function state(){
+ $('play').innerHTML=playing?icon('pause')+'暂停':ended?icon('restart')+'从头播放':icon('play')+(elapsed>0?'继续播放':'连续播放');
+ $('play').setAttribute('aria-pressed',String(playing));
+ $('prev').disabled=page===1&&!k;$('back').disabled=page===1;
+ $('next').disabled=last();$('forward').disabled=page===story.length;
+}
+function render(){
+ const r=story[page-1],step=r[3+k],n=count(page);
+ delay=dur(step[1]);
+ $('title').textContent=r[0];$('page').textContent='PPT '+pad(page)+' / '+story.length;$('source').textContent='课件 '+r[2];
+ $('key').textContent=step[0];$('caption').textContent=step[1];
+ $('count').textContent=(k+1)+' / '+n;
+ $('mobile').value=page;
+ links.forEach((b,i)=>b.setAttribute('aria-current',String(i===page-1)));
+ const a=links[page-1],nav=$('nav');
+ const pos=a.getBoundingClientRect(),b=nav.getBoundingClientRect();
+ if(pos.top<b.top||pos.bottom>b.bottom) nav.scrollTop+=pos.top-b.top-b.height*.44;
+ $('screen').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" class="frame" role="img" aria-label="'+esc(step[0]).replaceAll('"','&quot;')+'" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid meet">'+illustration(page,k)+'</svg>';
+ svg=$('screen').firstElementChild;
+ svg.setCurrentTime(matchMedia('(prefers-reduced-motion:reduce)').matches?8:0);
+ svg.unpauseAnimations();
+ $('segments').replaceChildren();
+ for(let j=0;j<n;j++){
+  const btn=document.createElement('button');btn.innerHTML='<span></span>';btn.className=j<k?'done':j===k?'now':'';
+  btn.title=(j+1)+' · '+r[3+j][0];btn.setAttribute('aria-label',btn.title);
+  btn.onclick=()=>go(page,j);$('segments').appendChild(btn);
+ }
+ state();
+}
+function tick(t){
+ if(!playing)return;
+ const delta=Math.max(0,t-start);
+ elapsed+=delta*speed;elapsedWall+=delta;start=t;
+ let f=Math.min(1,elapsed/delay);
+ if(speechWaiting&&elapsedWall>Math.max(45000,3*delay/speed)){silence();voiceOn=false;$('voice').setAttribute('aria-pressed','false');toast('朗读超时，已切回字幕。')}
+ $('segments').children[k].firstElementChild.style.transform='scaleX('+(speechWaiting?Math.min(.97,f):f)+')';
+ if(f>=1&&!speechWaiting){
+  if(last()){playing=false;ended=true;state();return}
+  if(k+1<count(page))go(page,k+1,true);else go(page+1,0,true);
+  return;
+ }
+ frame=requestAnimationFrame(tick);
+}
+function halt(){
+ playing=false;cancelAnimationFrame(frame);svg?.pauseAnimations();
+ if(speechWaiting&&synth){synth.pause();speechPaused=true}
+ state();
+}
+function play(){
+ if(playing){halt();return}
+ if(ended){go(1,0,true);return}
+ if(!elapsed&&!matchMedia('(prefers-reduced-motion:reduce)').matches)svg.setCurrentTime(0);
+ playing=true;svg.unpauseAnimations();start=performance.now();
+ if(voiceOn&&speechPaused){synth.resume();speechPaused=false}else if(voiceOn)speak();
+ state();frame=requestAnimationFrame(tick);
+}
+function go(p,j,auto=false){
+ if(p<1||p>story.length||j<0||j>=count(p))return;
+ cancelAnimationFrame(frame);silence();elapsed=elapsedWall=0;ended=playing=false;page=p;k=j;render();
+ if(auto)play();
+}
+function move(d){
+ if(k+d<0){if(page>1)go(page-1,count(page-1)-1)}
+ else if(k+d>=count(page)){if(!last())go(page+1,0)}
+ else go(page,k+d);
+}
+$('speed').onchange=()=>{speed=Number($('speed').value);if(voiceOn&&playing)go(page,k,true)};
+$('voice').onclick=()=>{
+ if(!voiceOn){findVoice();if(!available){toast('未找到本机中文语音。点“连续播放”可以看带字幕的动画。');return}}
+ voiceOn=!voiceOn;$('voice').setAttribute('aria-pressed',String(voiceOn));
+ if(voiceOn)go(page,k,true);else silence();
+};
+$('mobile').onchange=e=>go(Number(e.target.value),0);
+$('play').onclick=play;$('redo').onclick=()=>go(page,k,playing);
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
+$('back').onclick=()=>go(page-1,0);$('forward').onclick=()=>go(page+1,0);
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey||e.target.tagName==='SELECT')return;
+ if(e.key==='ArrowLeft'){e.preventDefault();move(-1)}
+ else if(e.key==='ArrowRight'){e.preventDefault();move(1)}
+ else if(e.code==='Space'&&!e.repeat){e.preventDefault();play()}
+ else if(e.key==='PageUp'){e.preventDefault();go(page-1,0)}
+ else if(e.key==='PageDown'){e.preventDefault();go(page+1,0)}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)halt()});
+window.addEventListener('pagehide',silence);
+go(1,0);
+
+</script></body></html>

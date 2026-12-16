@@ -8,7 +8,7 @@ Dec 21
 : **discussion and homework**{: .label .label-yellow} [pdf](/ICS-Fall26/assets/discussion/23-26.pdf)
 
 Dec 23
-: **seminar**{: .label .label-purple}
+: **seminar**{: .label .label-purple} [TA](https://firefly-lh.github.io/ICS-Fall26-Slides/12-Concurrent)
   :   **discussion**{: .label .label-yellow}
 
 Dec 24
