@@ -14,4 +14,4 @@ Dec 9
 Dec 10
 : **lecture**{: .label .label-blue} [Network Programming II](/ICS-Fall26/assets/lec/23-netprog.pdf)
   : **read**{: .label .label-green} Ch11.4 - Ch11.6
-: **proxy lab out**{: .label .label-purple}
+: **discussion and homework**{: .label .label-yellow} [pdf](/ICS-Fall26/assets/discussion/23-26.pdf)
